@@ -15,17 +15,16 @@ use std::{
 // Telling Windows to start a helper without a console. A command is made quiet
 // with `cfg_quiet()` from the trait below: that sets the flag on Windows and
 // does nothing everywhere else, so the call sites read the same on both.
+#[cfg(windows)]
 trait QuietCmd {
     fn cfg_quiet(&mut self) -> &mut Self;
 }
 
+#[cfg(windows)]
 impl QuietCmd for Command {
     fn cfg_quiet(&mut self) -> &mut Self {
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            self.creation_flags(0x0800_0000);
-        }
+        use std::os::windows::process::CommandExt;
+        self.creation_flags(0x0800_0000);
         self
     }
 }
@@ -209,6 +208,16 @@ mod web;
 /// on a Mac, so the name is built from the running system rather than fixed.
 const FFMPEG_NAME: &str = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
 
+/// Finds a program by name on the search path. A Mac normally has these
+/// installed through Homebrew rather than copied next to the app, so a plain
+/// name is tried when no bundled copy is found.
+fn on_path(name: &str) -> Option<PathBuf> {
+    let dirs = std::env::var_os("PATH")?;
+    std::env::split_paths(&dirs)
+        .map(|d| d.join(name))
+        .find(|p| p.is_file())
+}
+
 fn ffmpeg_path() -> PathBuf {
     let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(FFMPEG_NAME);
     if let Ok(exe) = std::env::current_exe() {
@@ -218,7 +227,10 @@ fn ffmpeg_path() -> PathBuf {
             }
         }
     }
-    path
+    if path.is_file() {
+        return path;
+    }
+    on_path(FFMPEG_NAME).unwrap_or(path)
 }
 
 fn engine() -> Command {
@@ -977,10 +989,16 @@ fn file_url_to_path(raw: &str) -> Option<PathBuf> {
     // path is a plain absolute Mac path and keeps its leading slash.
     let trimmed = flat.trim_start_matches('/');
     let is_drive = trimmed.as_bytes().get(1) == Some(&b':');
-    let candidate = if is_drive { trimmed } else { flat.as_str() };
-    let path = native_path(candidate);
-    if path.is_absolute() {
-        Some(path)
+    // A drive path is only absolute on Windows once the leading slash is gone
+    // and the backslashes are back. On a Mac nothing else starts with a letter
+    // and a colon, so the path keeps its slash and stays absolute as it is.
+    let candidate = if cfg!(windows) && is_drive {
+        native_path(trimmed)
+    } else {
+        native_path(&flat)
+    };
+    if candidate.is_absolute() {
+        Some(candidate)
     } else {
         None
     }
@@ -8122,7 +8140,7 @@ mod tests {
         // And the address is read as that repository.
         assert_eq!(
             update::github_repo(RELEASE_REPO),
-            Some(("idlerope641".to_string(), "SoundLoop".to_string()))
+            Some(("idlerope641".to_string(), "SoundLoop-Mac".to_string()))
         );
     }
 
@@ -8500,7 +8518,9 @@ mod tests {
         assert!(web::find_one("   ").is_err());
     }
 
+    /// Windows keeps the drive form; the Mac twin below covers the other side.
     #[test]
+    #[cfg(windows)]
     fn file_url_decodes_to_windows_path() {
         let p = file_url_to_path("file:///C:/Music/My%20Song.mp3").unwrap();
         assert_eq!(p, PathBuf::from(r"C:\Music\My Song.mp3"));

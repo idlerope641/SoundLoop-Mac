@@ -144,36 +144,41 @@ pub(super) fn spotify(path: &Path) -> Result<Vec<(String,String)>,String> {
     if fs::metadata(path).map_or(true, |m| m.len()>32*1024*1024) {
         return Err("Choose a readable Spotify playlist export under 32 MB.".into());
     }
-    let out = Command::new("powershell.exe").cfg_quiet()
-        .env("SOUNDLOOM_EXPORT",path)
-        .args(["-NoProfile","-NonInteractive","-Command",r#"
-$ErrorActionPreference='Stop'
-[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
-$data=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($env:SOUNDLOOM_EXPORT))
-foreach ($list in $data.playlists) {
-  '>'+([string]$list.name -replace '[\r\n]',' ')
-  foreach ($item in $list.items) {
-    if ($item.track.trackName) {
-      $title=([string]$item.track.trackName -replace '[\r\n]',' ').Replace('"','""')
-      $artist=([string]$item.track.artistName -replace '[\r\n]',' ').Replace('"','""')
-      '"'+$title+'","'+$artist+'"'
-    }
-  }
+    spotify_json(path)
 }
-"#]).output().map_err(|_| "Windows couldn't open the Spotify export.")?;
-    let mut lists=Vec::new();
-    if out.status.success() {
-        for line in String::from_utf8_lossy(&out.stdout).lines() {
-            if let Some(name)=line.strip_prefix('>') {
-                lists.push((name.to_owned(),String::from("Title,Artist\n")));
-            } else if let Some((_,csv))=lists.last_mut() {
-                csv.push_str(line);
-                csv.push('\n');
+
+/// The export is plain JSON, so it is read directly. PowerShell used to do the
+/// same job with `ConvertFrom-Json`; doing it here works on every system and
+/// drops the last Windows-only path out of this file.
+fn spotify_json(path: &Path) -> Result<Vec<(String,String)>,String> {
+    let text = fs::read_to_string(path)
+        .map_err(|_| "That Spotify export couldn't be read.".to_string())?;
+    let data: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|_| "That file isn't a Spotify playlist export.".to_string())?;
+    let mut lists = Vec::new();
+    let flat = |v: &serde_json::Value| {
+        v.as_str().unwrap_or("").replace(['\r', '\n'], " ")
+    };
+    for list in data["playlists"].as_array().into_iter().flatten() {
+        let name = flat(&list["name"]);
+        let mut csv = String::from("Title,Artist\n");
+        for item in list["items"].as_array().into_iter().flatten() {
+            let track = &item["track"];
+            let title = flat(&track["trackName"]);
+            if title.is_empty() {
+                continue;
             }
+            let artist = flat(&track["artistName"]);
+            csv.push_str(&format!("{:?},{:?}\n", title, artist));
         }
+        lists.push((name, csv));
     }
-    lists.retain(|(_,csv)|csv.lines().count()>1);
-    if lists.is_empty(){Err("No songs found. Choose a Playlist JSON file from your extracted Spotify account data.".into())}else{Ok(lists)}
+    lists.retain(|(_, csv)| csv.lines().count() > 1);
+    if lists.is_empty() {
+        Err("No songs found. Choose a Playlist JSON file from your extracted Spotify account data.".into())
+    } else {
+        Ok(lists)
+    }
 }
 
 #[test]

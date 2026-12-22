@@ -1160,7 +1160,7 @@ pub fn publish(dir: &Path, src_exe: &Path, notes: &str) -> Result<PathBuf, Strin
 
 /// The repository releases are published to and updates are read from unless
 /// the person points Settings somewhere else.
-pub const DEFAULT_REPO: &str = "idlerope641/SoundLoop";
+pub const DEFAULT_REPO: &str = "idlerope641/SoundLoop-Mac";
 
 /// The place to look, with nothing set meaning the release repository (the
 /// same as an empty field in Settings does).
@@ -1397,7 +1397,9 @@ mod tests {
         let _ = std::fs::remove_file(&second);
     }
 
+    /// The batch file compares sizes before it starts anything.
     #[test]
+    #[cfg(windows)]
     fn the_swap_script_checks_the_file_it_wrote() {
         // A silent `copy` failure left the old program in place once, so the
         // script has to compare what is on disk with what it wanted to write.
@@ -1499,7 +1501,9 @@ mod tests {
         // the first one's script out from under it.
         let a = temp_script("soundloop-name-test");
         assert!(a.is_file() == false, "nothing is written yet");
-        assert!(a.to_string_lossy().ends_with(".cmd"));
+        // A batch file on Windows, a shell script elsewhere.
+        let want = if cfg!(windows) { ".cmd" } else { ".sh" };
+        assert!(a.to_string_lossy().ends_with(want));
         assert!(a.to_string_lossy().contains("soundloop-name-test-"));
         // The process id is in the name, so runs cannot collide.
         assert!(a.to_string_lossy().contains(&std::process::id().to_string()));
@@ -1509,9 +1513,9 @@ mod tests {
     #[test]
     fn an_empty_place_means_the_release_repository() {
         // A quiet run with no argument must not stop at "nothing set".
-        assert_eq!(github_repo(DEFAULT_REPO).unwrap().1, "SoundLoop");
+        assert_eq!(github_repo(DEFAULT_REPO).unwrap().1, "SoundLoop-Mac");
         // The address is checked before any request is made.
-        assert_eq!(DEFAULT_REPO, "idlerope641/SoundLoop");
+        assert_eq!(DEFAULT_REPO, "idlerope641/SoundLoop-Mac");
     }
 
 
@@ -1623,8 +1627,22 @@ mod tests {
     #[test]
     fn the_install_folder_is_the_one_the_script_used() {
         let dir = install_dir();
-        assert!(dir.ends_with("Programs\\Soundloop") || dir.ends_with("Programs/Soundloop"));
+        // `%LOCALAPPDATA%\Programs` on Windows, `~/Applications` on a Mac.
+        assert!(dir.ends_with("Programs\\Soundloop") || dir.ends_with("Applications/Soundloop"));
         assert_eq!(installed_exe().file_name().unwrap(), EXE_NAME);
+    }
+
+    /// The Mac script is the same steps in shell: wait, compare, retry, start.
+    #[test]
+    #[cfg(not(windows))]
+    fn the_shell_swap_script_waits_and_starts_the_new_copy() {
+        let t = swap_script("/Applications/Soundloop/Soundloop", "/tmp/x.new");
+        assert!(t.contains("pgrep"), "the old copy is waited for");
+        assert!(t.contains("-lt 40"), "the swap is retried, not given up on");
+        assert!(t.contains("wc -c"), "the copy is compared with the source");
+        // The new copy is only started once the file is the right size.
+        let done = t.find("chmod +x").unwrap();
+        assert!(t[done..].contains("open "));
     }
 
     #[test]

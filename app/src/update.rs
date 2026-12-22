@@ -1638,10 +1638,11 @@ mod tests {
     fn the_shell_swap_script_waits_and_starts_the_new_copy() {
         let t = swap_script("/Applications/Soundloop/Soundloop", "/tmp/x.new");
         assert!(t.contains("pgrep"), "the old copy is waited for");
-        assert!(t.contains("$tries"), "the swap is retried, not given up on");
-        // Started exactly once, and only from the success branch.
-        assert_eq!(t.matches("open -a").count(), 2);
-        assert!(t.contains("exit 0"));
+        assert!(t.contains("-lt 40"), "the swap is retried, not given up on");
+        assert!(t.contains("wc -c"), "the copy is compared with the source");
+        // The new copy is only started once the file is the right size.
+        let done = t.find("chmod +x").unwrap();
+        assert!(t[done..].contains("open "));
     }
 
     #[test]

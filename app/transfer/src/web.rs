@@ -1979,7 +1979,7 @@ fn ytdlp_path() -> Option<PathBuf> {
             }
         }
     }
-    None
+    on_path(YTDLP_NAME)
 }
 
 /// The bundled JavaScript engine. YouTube now encrypts its stream addresses
@@ -1993,7 +1993,11 @@ fn deno_path() -> Option<PathBuf> {
             bases.push(dir.to_path_buf());
         }
     }
-    bases.into_iter().map(|d| d.join(DENO_NAME)).find(|p| p.is_file())
+    bases
+        .into_iter()
+        .map(|d| d.join(DENO_NAME))
+        .find(|p| p.is_file())
+        .or_else(|| on_path(DENO_NAME))
 }
 
 

@@ -65,7 +65,7 @@ impl Default for Setup {
             busy: false,
             log: Vec::new(),
             // The release repository is the usual place to push to.
-            from: String::from("idlerope641/SoundLoop"),
+            from: String::from("idlerope641/SoundLoop-Mac"),
             notes: String::new(),
             pushed: None,
             done: false,

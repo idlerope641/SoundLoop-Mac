@@ -15,17 +15,16 @@ use std::{
 // Telling Windows to start a helper without a console. A command is made quiet
 // with `cfg_quiet()` from the trait below: that sets the flag on Windows and
 // does nothing everywhere else, so the call sites read the same on both.
+#[cfg(windows)]
 trait QuietCmd {
     fn cfg_quiet(&mut self) -> &mut Self;
 }
 
+#[cfg(windows)]
 impl QuietCmd for Command {
     fn cfg_quiet(&mut self) -> &mut Self {
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            self.creation_flags(0x0800_0000);
-        }
+        use std::os::windows::process::CommandExt;
+        self.creation_flags(0x0800_0000);
         self
     }
 }
