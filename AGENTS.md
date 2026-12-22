@@ -10,8 +10,9 @@ This working copy is the **Mac** build. It is one of two repositories:
 ## Git
 
 - Push `main` here when your work builds and its tests pass. Nothing else.
-- **Never push this checkout at `SoundLoop`.** A `pre-push` hook enforces it; if it
-  aborts, the remote is wrong, not the hook.
+- **Never push this checkout at `SoundLoop`.** The hooks enforce it — they live in `githooks/`
+  and are installed with `git config core.hooksPath githooks` (worth running after a fresh clone).
+  If the hook aborts, the remote or the tag is wrong, not the hook.
 - Release by tagging `mac-v<version>` and pushing the tag. The tag prefix keeps Mac
   releases out of the Windows feed's "latest" — a plain `v1.2.3` tag breaks that.
   `.github/workflows/mac-release.yml` builds and publishes on `mac-v*`.

@@ -1,0 +1,38 @@
+#!/bin/sh
+# Keeps this checkout honest. Two rules, both about the Mac/Windows split:
+#
+#   1. This working copy is the Mac build: it belongs to SoundLoop-Mac, never SoundLoop.
+#   2. Mac releases are tagged mac-v<version>. A plain v<version> tag here would
+#      become the Windows feed's "latest" and offer Mac users a Windows build.
+#
+# Installed by `git config core.hooksPath githooks`. Bypass with `git push --no-verify`.
+
+url="$2"
+case "$url" in
+  *SoundLoop-Mac*)
+    ;;
+  *)
+    echo "pre-push: remote is '$url' but this checkout is the Mac build (SoundLoop-Mac)." >&2
+    echo "pre-push: push Mac work to SoundLoop-Mac; use a Windows checkout for SoundLoop." >&2
+    exit 1
+    ;;
+esac
+
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/tags/*)
+      case "$remote_ref" in
+        refs/tags/mac-v*)
+          ;;
+        *)
+          echo "pre-push: tag '$remote_ref' is not a Mac tag." >&2
+          echo "pre-push: use mac-v<version> (e.g. mac-v1.0.5); a plain v<version> tag belongs to Windows." >&2
+          status=1
+          ;;
+      esac
+      ;;
+  esac
+done
+
+exit $status
