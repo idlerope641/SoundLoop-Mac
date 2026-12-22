@@ -1,0 +1,44 @@
+name: mac release
+
+# Tag mac-v<version> and push the tag: this builds the Mac app and attaches it
+# to a release. The tag prefix keeps Mac releases out of the Windows feed.
+on:
+  push:
+    tags:
+      - "mac-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version from tag
+        id: v
+        run: echo "version=${GITHUB_REF_NAME#mac-v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        working-directory: app
+        run: |
+          rustup target add aarch64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+
+      - name: Stage the asset
+        run: |
+          mkdir -p dist
+          # Named exactly as update.rs looks for it.
+          zip -j "dist/Soundloop-${{ steps.v.outputs.version }}-mac-arm64.zip" \
+            app/target/aarch64-apple-darwin/release/Soundloop
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/Soundloop-${{ steps.v.outputs.version }}-mac-arm64.zip" \
+            --title "Soundloop ${{ steps.v.outputs.version }} (Mac)" \
+            --notes "Mac build for Apple silicon." \
+            --repo "$GITHUB_REPOSITORY"
