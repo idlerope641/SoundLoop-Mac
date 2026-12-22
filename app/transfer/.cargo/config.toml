@@ -1,0 +1,4 @@
+# Only affects the Windows build on a machine without a linker tool-chain of
+# its own; macOS and Linux ignore it. `dlltool` comes from the LLVM toolset.
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-C", "dlltool=C:\\Users\\dboll\\CRAFTA~1\\I-WANT~1\\app\\bin\\llvm-dlltool.exe"]

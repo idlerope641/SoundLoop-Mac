@@ -1,0 +1,20 @@
+//! Installing Soundloop and keeping it up to date.
+//!
+//! Shared by the program itself and by `Soundloop Setup`, so both agree on
+//! where the program lives, what a version means and how an update is swapped
+//! in. Nothing here needs an administrator: everything stays in the current
+//! user's own folders.
+
+// The module is built into both programs, and neither uses all of it.
+#![allow(dead_code)]
+
+use std::{
+    fs,
+    io::Write,
+    os::windows::process::CommandExt,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+/// The version of this build, taken from `Cargo.toml`.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

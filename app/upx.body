@@ -1,0 +1,69 @@
+//! Installing Soundloop and keeping it up to date.
+//!
+//! Shared by the program itself and by `Soundloop Setup`, so both agree on
+//! where the program lives, what a version means and how an update is swapped
+//! in. Nothing here needs an administrator: everything stays in the current
+//! user's own folders.
+
+// The module is built into both programs, and neither uses all of it.
+#![allow(dead_code)]
+
+use std::{
+    fs,
+    io::Write,
+    os::windows::process::CommandExt,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+/// The version of this build, taken from `Cargo.toml`.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The helper programs the converter runs, which must sit beside the program.
+pub const HELPERS: [&str; 3] = ["ffmpeg.exe", "yt-dlp.exe", "deno.exe"];
+
+/// The name the installed program has, whatever the build was called.
+pub const EXE_NAME: &str = "Soundloop.exe";
+
+/// Where the program is installed: the same folder `install.ps1` used.
+pub fn install_dir() -> PathBuf {
+    let base = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    base.join("Programs").join("Soundloop")
+}
+
+pub fn installed_exe() -> PathBuf {
+    install_dir().join(EXE_NAME)
+}
+
+/// True when the program is installed in this user's account.
+pub fn is_installed() -> bool {
+    installed_exe().is_file()
+}
+
+/// The version stamped beside an installed copy, if one is there.
+pub fn installed_version() -> Option<String> {
+    let text = fs::read_to_string(install_dir().join("version.txt")).ok()?;
+    let v = text.trim().to_string();
+    if v.is_empty() {
+        None
+    } else {
+        Some(v)
+    }
+}
+
+/// Where the Start Menu and Desktop shortcuts point.
+pub fn shortcuts() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        out.push(
+            PathBuf::from(appdata)
+                .join("Microsoft\\Windows\\Start Menu\\Programs\\Soundloop.lnk"),
+        );
+    }
+    if let Some(desktop) = std::env::var_os("USERPROFILE") {
+        out.push(PathBuf::from(desktop).join("Desktop\\Soundloop.lnk"));
+    }
+    out
+}

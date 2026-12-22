@@ -1,0 +1,19 @@
+# Build output, and anything copied in to run against.
+/target
+*.exe
+*.pdb
+*.dll
+
+# The helper programs: large, and they differ per system.
+/ffmpeg
+/yt-dlp
+/deno
+
+# Scratch
+/shots
+/*.png
+*.new
+*.old
+*.head
+*.body
+*.tail

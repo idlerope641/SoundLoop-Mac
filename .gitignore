@@ -1,0 +1,55 @@
+.DS_Store
+
+# Rust build output
+app/target/
+
+# Patch scratch files and helper scripts the build agent leaves behind
+app/*.txt
+app/nul
+app/cat.py
+app/cl.py
+app/clean.py
+app/cq.py
+app/ctx.py
+app/del.py
+app/ext.py
+app/fix.py
+app/fix2.py
+app/grep.py
+app/hits.py
+app/join.py
+app/patch.py
+app/patchall.py
+app/raw.py
+app/rm_stale.py
+app/scan.py
+app/show.py
+app/split.py
+app/u.head
+app/u.body
+app/u.tail
+
+# Helper binaries: re-downloaded by the updater at runtime.
+# ffmpeg.exe alone is 105 MB, over GitHub's per-file limit.
+app/ffmpeg.exe
+app/yt-dlp.exe
+app/deno.exe
+app/ffmpeg
+app/Soundloop-mac-source.zip
+
+# Screenshots from build checks
+app/shots/
+
+# Craft Anything run telemetry
+build-activity.log
+transcript.json
+feed.json
+usage.json
+craft.json
+p2_old.txt
+p2_new.txt
+journal/
+inbox/
+checks/
+capture/
+investigation.cany/
