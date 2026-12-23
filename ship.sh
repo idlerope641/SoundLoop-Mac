@@ -26,6 +26,11 @@ cp app/target/release/SoundloopSetup "$work/soundloop-mac/SoundloopSetup"
 # "damaged and can't be opened" flavour of the Gatekeeper error.
 codesign --force --sign - "$work/soundloop-mac/Soundloop" "$work/soundloop-mac/SoundloopSetup"
 
+# The launcher goes in the zip too, so a download has the same obvious way in.
+printf '#!/bin/sh\n# Starts Soundloop without the Gatekeeper warning.\nexec "$(dirname "$0")/Soundloop" "$@"\n' \
+  > "$work/soundloop-mac/Open Soundloop.command"
+chmod +x "$work/soundloop-mac/Open Soundloop.command"
+
 asset="$work/Soundloop-$version-mac-arm64.zip"
 ( cd "$work" && zip -qry "$asset" soundloop-mac )
 
