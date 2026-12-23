@@ -208,6 +208,9 @@ mod web;
 /// on a Mac, so the name is built from the running system rather than fixed.
 const FFMPEG_NAME: &str = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
 
+/// Named in the title strip and the shelf heading, so a Mac copy says macOS.
+const OS_NAME: &str = if cfg!(windows) { "Windows" } else { "macOS" };
+
 /// Finds a program by name on the search path. A Mac normally has these
 /// installed through Homebrew rather than copied next to the app, so a plain
 /// name is tried when no bundled copy is found.
@@ -4897,7 +4900,7 @@ static AUTO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(
                         });
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             ui.label(
-                                RichText::new(format!("Soundloop {}  ·  Windows", APP_VERSION))
+                                RichText::new(format!("Soundloop {}  ·  {OS_NAME}", APP_VERSION))
                                     .size(11.5)
                                     .color(pal!(gray)),
                             );
@@ -6960,7 +6963,7 @@ static AUTO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(
                             ui.add_space(4.);
                             ui.label(RichText::new("Soundloop").size(24.).strong().color(pal!(ink)));
                             ui.label(
-                                RichText::new("Audio converter for Windows")
+                                RichText::new(format!("Audio converter for {OS_NAME}"))
                                     .size(13.)
                                     .color(pal!(gray)),
                             );
