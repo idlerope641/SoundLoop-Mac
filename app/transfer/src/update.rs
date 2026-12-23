@@ -799,6 +799,7 @@ pub fn swap_script(target: &str, new_exe: &str) -> String {
          \x20 sleep 0.5\n\
          \x20 tries=$((tries+1))\n\
          done\n\
+         \x20 xattr -dr com.apple.quarantine \"$(dirname \"$T\")\" 2>/dev/null\n\
          open \"$T\" 2>/dev/null || \"$T\" >/dev/null 2>&1 &\n\
          rm -f \"$W\" \"$N\" \"$0\"\n",
         name = EXE_NAME
@@ -940,6 +941,20 @@ pub fn copy_file(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 /// Copies the program and its helpers from the folder `from` into `to`.
+/// A browser download arrives carrying a quarantine flag, and macOS refuses to
+/// open it on first launch. Builds are ad-hoc signed, so the flag only adds a
+/// prompt: it is cleared wherever a copy is put.
+#[cfg(not(windows))]
+fn clear_quarantine(dir: &Path) {
+    let _ = Command::new("xattr")
+        .args(["-dr", "com.apple.quarantine"])
+        .arg(dir)
+        .status();
+}
+
+#[cfg(windows)]
+fn clear_quarantine(_dir: &Path) {}
+
 pub fn copy_payload(from: &Path, to: &Path) -> Result<(), String> {
     fs::create_dir_all(to).map_err(|e| format!("The folder couldn't be made ({e})."))?;
     // A stale copy is cleared away first: replacing one in place can be
@@ -959,6 +974,7 @@ pub fn copy_payload(from: &Path, to: &Path) -> Result<(), String> {
     // there without running it.
     fs::write(to.join("version.txt"), VERSION)
         .map_err(|e| format!("The version couldn't be written ({e})."))?;
+    clear_quarantine(to);
     add_uninstall_entry()
 }
 
@@ -1622,6 +1638,7 @@ mod tests {
         assert!(t.contains("cp -f"));
         assert!(t.contains("chmod +x"));
         assert!(t.contains("\"$0\""), "the script deletes itself");
+        assert!(t.contains("xattr"), "the quarantine flag is cleared");
         assert!(!t.contains('\r'), "a shell script has plain line ends");
     }
 
