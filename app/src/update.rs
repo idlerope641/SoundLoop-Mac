@@ -669,9 +669,13 @@ pub fn swap_in(new_exe: &Path) -> Result<(), String> {
     let dir_shown = install_dir().display().to_string();
     let body = swap_script(&target.display().to_string(), &new_exe.display().to_string());
     fs::write(&script, body).map_err(|e| format!("The update script couldn't be written ({e})."))?;
-    let mut cmd = Command::new(if cfg!(windows) { "cmd" } else { "sh" });
+    // nohup: the script has to outlive the program that started it, and that
+    // program goes as soon as the update is under way.
+    let mut cmd = Command::new(if cfg!(windows) { "cmd" } else { "nohup" });
     if cfg!(windows) {
         cmd.arg("/c");
+    } else {
+        cmd.arg("sh");
     }
     quiet(&mut cmd);
     cmd.arg(&script)
@@ -705,9 +709,13 @@ pub fn apply(new_exe: &Path) -> Result<(), String> {
     let body = swap_script(&target.display().to_string(), &new_exe.display().to_string());
     fs::write(&script, body).map_err(|e| format!("The update script couldn't be written ({e})."))?;
     let _ = fs::write(dir.join("version.txt"), VERSION);
-    let mut cmd = Command::new(if cfg!(windows) { "cmd" } else { "sh" });
+    // nohup: the script has to outlive the program that started it, and that
+    // program goes as soon as the update is under way.
+    let mut cmd = Command::new(if cfg!(windows) { "cmd" } else { "nohup" });
     if cfg!(windows) {
         cmd.arg("/c");
+    } else {
+        cmd.arg("sh");
     }
     quiet(&mut cmd);
     cmd.arg(&script)
@@ -763,24 +771,25 @@ pub fn swap_script(target: &str, new_exe: &str) -> String {
         "#!/bin/sh\n\
          # Waits for the old program to stop, swaps the file, starts it again.\n\
          T='{target}'\n\
-         i=0\n\
-         while pgrep -x '{name}' >/dev/null 2>&1 && [ $i -lt 60 ]; do\n\
+         N='{new_exe}'\n\
+         tries=0\n\
+         while pgrep -x '{name}' >/dev/null 2>&1 && [ $tries -lt 60 ]; do\n\
          \x20 sleep 0.5\n\
-         \x20 i=$((i+1))\n\
+         \x20 tries=$((tries+1))\n\
          done\n\
          sleep 1\n\
-         i=0\n\
-         while [ $i -lt 40 ]; do\n\
-         \x20 rm -f \"$T\" 2>/dev/null\n\
-         \x20 cp -f '{new_exe}' \"$T\" 2>/dev/null\n\
-         \x20 if [ \"$(wc -c < \"$T\" 2>/dev/null)\" = \"$(wc -c < '{new_exe}' 2>/dev/null)\" ]; then break; fi\n\
+         # A private copy is built first and moved into place, so the target is\n\
+         # never missing and a second run cannot take the download away.\n\
+         W=\"$T.incoming.$$\"\n\
+         tries=0\n\
+         while [ $tries -lt 40 ]; do\n\
+         \x20 cp -f \"$N\" \"$W\" 2>/dev/null && chmod +x \"$W\" 2>/dev/null && mv -f \"$W\" \"$T\" 2>/dev/null && break\n\
+         \x20 [ -f \"$N\" ] || break\n\
          \x20 sleep 0.5\n\
-         \x20 i=$((i+1))\n\
+         \x20 tries=$((tries+1))\n\
          done\n\
-         chmod +x \"$T\" 2>/dev/null\n\
          open \"$T\" 2>/dev/null || \"$T\" >/dev/null 2>&1 &\n\
-         rm -f '{new_exe}'\n\
-         rm -f \"$0\"\n",
+         rm -f \"$W\" \"$N\" \"$0\"\n",
         name = EXE_NAME
     )
 }
@@ -1131,9 +1140,13 @@ pub fn uninstall() -> Result<(), String> {
     // script waits for it to exit, so waiting here too would deadlock and
     // nothing would happen until the program was closed by hand. An outside
     // caller may wait, because then there is nothing to wait for.
-    let mut cmd = Command::new(if cfg!(windows) { "cmd" } else { "sh" });
+    // nohup: the script has to outlive the program that started it, and that
+    // program goes as soon as the update is under way.
+    let mut cmd = Command::new(if cfg!(windows) { "cmd" } else { "nohup" });
     if cfg!(windows) {
         cmd.arg("/c");
+    } else {
+        cmd.arg("sh");
     }
     quiet(&mut cmd);
     cmd.arg(&script);
@@ -1597,7 +1610,7 @@ mod tests {
         assert!(t.contains("pgrep"));
         assert!(t.contains("cp -f"));
         assert!(t.contains("chmod +x"));
-        assert!(t.contains("rm -f \"$0\""));
+        assert!(t.contains("\"$0\""), "the script deletes itself");
         assert!(!t.contains('\r'), "a shell script has plain line ends");
     }
 
@@ -1822,12 +1835,15 @@ mod tests {
     #[cfg(not(windows))]
     fn the_shell_swap_script_waits_and_starts_the_new_copy() {
         let t = swap_script("/Applications/Soundloop/Soundloop", "/tmp/x.new");
+        println!("SCRIPT>>>{t}<<<");
         assert!(t.contains("pgrep"), "the old copy is waited for");
         assert!(t.contains("-lt 40"), "the swap is retried, not given up on");
-        assert!(t.contains("wc -c"), "the copy is compared with the source");
-        // The new copy is only started once the file is the right size.
-        let done = t.find("chmod +x").unwrap();
-        assert!(t[done..].contains("open "));
+        // Built aside and moved in, so the target is never missing for long.
+        assert!(t.contains("cp -f"), "the download is copied first");
+        assert!(t.contains("mv -f"), "the copy is moved into place");
+        let chmod = t.find("chmod +x").unwrap();
+        let open = t.find("open \"").unwrap();
+        assert!(chmod < open, "the new copy is executable before it is started");
     }
 
     #[test]
