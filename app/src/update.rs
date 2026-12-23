@@ -974,7 +974,14 @@ pub fn write_bundle() {
         return;
     }
     let exe = macos.join("Soundloop Mac");
-    let body = "#!/bin/sh\nexec \"$HOME/Applications/Soundloop/Soundloop\" \"$@\"\n";
+    // The program is either the installed copy, or the one the bundle was
+    // unpacked beside (a download that has not been installed).
+    let body = "#!/bin/sh\n\
+                here=\"$(cd \"$(dirname \"$0\")/../../..\" 2>/dev/null && pwd)\"\n\
+                if [ -x \"$HOME/Applications/Soundloop/Soundloop\" ]; then\n\
+                \x20 exec \"$HOME/Applications/Soundloop/Soundloop\" \"$@\"\n\
+                fi\n\
+                exec \"$here/Soundloop\" \"$@\"\n";
     if fs::write(&exe, body).is_ok() {
         set_executable(&exe);
     }

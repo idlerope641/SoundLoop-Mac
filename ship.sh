@@ -31,6 +31,36 @@ printf '#!/bin/sh\n# Starts Soundloop without the Gatekeeper warning.\nexec "$(d
   > "$work/soundloop-mac/Open Soundloop.command"
 chmod +x "$work/soundloop-mac/Open Soundloop.command"
 
+# A .app too, so the download is findable in Spotlight and can be dragged to
+# Applications, rather than being three loose files.
+app="$work/soundloop-mac/Soundloop Mac.app"
+mkdir -p "$app/Contents/MacOS"
+cat > "$app/Contents/MacOS/Soundloop Mac" <<'WRAP'
+#!/bin/sh
+here="$(cd "$(dirname "$0")/../../.." 2>/dev/null && pwd)"
+if [ -x "$HOME/Applications/Soundloop/Soundloop" ]; then
+  exec "$HOME/Applications/Soundloop/Soundloop" "$@"
+fi
+exec "$here/Soundloop" "$@"
+WRAP
+chmod +x "$app/Contents/MacOS/Soundloop Mac"
+cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>Soundloop Mac</string>
+  <key>CFBundleDisplayName</key><string>Soundloop Mac</string>
+  <key>CFBundleExecutable</key><string>Soundloop Mac</string>
+  <key>CFBundleIdentifier</key><string>com.idlerope.soundloop.mac</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+PLIST
+codesign --force --sign - "$app" >/dev/null 2>&1 || true
+
 asset="$work/Soundloop-$version-mac-arm64.zip"
 ( cd "$work" && zip -qry "$asset" soundloop-mac )
 
