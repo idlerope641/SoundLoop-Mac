@@ -485,7 +485,13 @@ fn unpack_if_zip(path: PathBuf, m: &Manifest) -> Result<PathBuf, String> {
         let found = find_program(&dir)
             .ok_or_else(|| format!("{} holds no program.", m.file))?;
         set_executable(&found);
-        return Ok(found);
+        // Put the program where the downloaded archive was, so whatever watches
+        // that one path (a pending update) finds a program, not a zip. The
+        // archive itself has done its job.
+        fs::rename(&found, &path)
+            .map_err(|e| format!("The update couldn't be unpacked into place ({e})."))?;
+        let _ = fs::remove_dir_all(&dir);
+        return Ok(path);
     }
     #[cfg(windows)]
     Ok(path)
@@ -1781,9 +1787,11 @@ mod tests {
             file: "Soundloop-1.0.5-mac-arm64.zip".into(),
             notes: String::new(),
         };
-        let out = unpack_if_zip(zip, &m).expect("the zip unpacks");
-        assert_eq!(out.file_name().unwrap(), "Soundloop");
-        assert!(out.is_file());
+        let out = unpack_if_zip(zip.clone(), &m).expect("the zip unpacks");
+        // The result takes the archive's place, so a pending update still finds
+        // one file, and that file is the program rather than the archive.
+        assert_eq!(out, zip);
+        assert_eq!(fs::read(&out).unwrap(), b"#!/bin/sh\necho hi\n");
         assert!(is_executable(&out));
     }
 

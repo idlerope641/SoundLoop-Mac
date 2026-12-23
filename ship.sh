@@ -22,6 +22,10 @@ cp app/target/release/Soundloop "$work/soundloop-mac/Soundloop"
 # The setup program installs the app and takes the helpers with it; it needs
 # Soundloop beside it, which is why both go in one folder.
 cp app/target/release/SoundloopSetup "$work/soundloop-mac/SoundloopSetup"
+# Ad-hoc signing (free): every arm64 binary should be signed, and it avoids the
+# "damaged and can't be opened" flavour of the Gatekeeper error.
+codesign --force --sign - "$work/soundloop-mac/Soundloop" "$work/soundloop-mac/SoundloopSetup"
+
 asset="$work/Soundloop-$version-mac-arm64.zip"
 ( cd "$work" && zip -qry "$asset" soundloop-mac )
 
