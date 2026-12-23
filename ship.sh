@@ -37,4 +37,8 @@ else
     --notes "Mac build for Apple silicon."
 fi
 
+# gh can leave a release as a draft, which /releases/latest skips and the app
+# then reads as "no published releases yet".
+gh release edit "$tag" -R idlerope641/SoundLoop-Mac --draft=false >/dev/null
+
 echo "published $tag"
