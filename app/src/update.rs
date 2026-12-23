@@ -684,6 +684,14 @@ pub fn swap_in(new_exe: &Path) -> Result<(), String> {
         .map_err(|e| format!("The update couldn't be started ({e})."))?;
     Ok(())
 }
+/// The version a staged file's name carries, as `Soundloop-1.2.3-1234.new`.
+fn staged_version(path: &Path) -> Option<String> {
+    let name = path.file_name()?.to_string_lossy();
+    let rest = name.strip_prefix("Soundloop-")?;
+    let v = rest.split('-').next()?;
+    (version_parts(v) != [0, 0, 0]).then(|| v.to_string())
+}
+
 /// The version recorded for an installed copy, if there is one.
 pub fn installed_version() -> Option<String> {
     fs::read_to_string(install_dir().join("version.txt"))
@@ -708,7 +716,10 @@ pub fn apply(new_exe: &Path) -> Result<(), String> {
     let dir_shown = dir.display().to_string();
     let body = swap_script(&target.display().to_string(), &new_exe.display().to_string());
     fs::write(&script, body).map_err(|e| format!("The update script couldn't be written ({e})."))?;
-    let _ = fs::write(dir.join("version.txt"), VERSION);
+    // The version the update itself carries, not the one this copy runs: the
+    // installed tree must describe the file now in it.
+    let recorded = staged_version(new_exe).unwrap_or_else(|| VERSION.to_string());
+    let _ = fs::write(dir.join("version.txt"), recorded);
     // nohup: the script has to outlive the program that started it, and that
     // program goes as soon as the update is under way.
     let mut cmd = Command::new(if cfg!(windows) { "cmd" } else { "nohup" });
@@ -1728,6 +1739,13 @@ mod tests {
         assert_eq!(version_parts("4"), [4, 0, 0]);
         assert_eq!(version_parts("1.2.3.4"), [1, 2, 3]);
         assert_eq!(version_parts("1.2beta"), [1, 2, 0]);
+    }
+
+    #[test]
+    fn a_staged_name_carries_its_version() {
+        let v = Path::new("/tmp/Soundloop-1.2.3-4711.new");
+        assert_eq!(staged_version(v), Some("1.2.3".to_string()));
+        assert_eq!(staged_version(Path::new("/tmp/other.new")), None);
     }
 
     #[test]
