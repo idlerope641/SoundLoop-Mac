@@ -111,7 +111,11 @@ pub fn home_dir() -> PathBuf {
 /// number counts as 0, so a strange version cannot win by accident.
 pub fn version_parts(v: &str) -> [u32; 3] {
     let mut out = [0u32; 3];
-    for (n, piece) in v.trim().trim_start_matches('v').split('.').take(3).enumerate() {
+    // Mac releases are tagged `mac-v1.2.3`, so that prefix is stripped as well.
+    let v = v.trim();
+    let v = v.strip_prefix("mac-").unwrap_or(v);
+    let v = v.trim_start_matches('v');
+    for (n, piece) in v.split('.').take(3).enumerate() {
         out[n] = piece
             .chars()
             .take_while(|c| c.is_ascii_digit())
@@ -436,6 +440,100 @@ pub fn stage(base: &str, m: &Manifest) -> Result<PathBuf, String> {
 /// The same as `stage`, but also says where the file came from, which is what a
 /// check outside a window reports.
 pub fn fetch_file(base: &str, m: &Manifest) -> Result<(PathBuf, u64), String> {
+    let raw = fetch_raw(base, m)?;
+    let file = unpack_if_zip(raw, m)?;
+    let size = fs::metadata(&file).map(|d| d.len()).unwrap_or(0);
+    Ok((file, size))
+}
+
+/// A Mac update is a `.zip` holding the program; Windows ships the program
+/// itself. Unpacking here means every caller gets a file it can run, whichever
+/// name the release used.
+fn unpack_if_zip(path: PathBuf, m: &Manifest) -> Result<PathBuf, String> {
+    if !m.file.to_ascii_lowercase().ends_with(".zip") {
+        return Ok(path);
+    }
+    #[cfg(not(windows))]
+    {
+        let dir = path.with_extension("unpacked");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir)
+            .map_err(|e| format!("The update couldn't be unpacked ({e})."))?;
+        // ditto keeps other Mac metadata; unzip is the fallback.
+        let done = Command::new("ditto")
+            .args(["-x", "-k"])
+            .arg(&path)
+            .arg(&dir)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+            || Command::new("unzip")
+                .args(["-oq"])
+                .arg(&path)
+                .arg("-d")
+                .arg(&dir)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+        if !done {
+            return Err(format!("{} could not be unpacked.", m.file));
+        }
+        let found = find_program(&dir)
+            .ok_or_else(|| format!("{} holds no program.", m.file))?;
+        set_executable(&found);
+        return Ok(found);
+    }
+    #[cfg(windows)]
+    Ok(path)
+}
+
+/// The program inside an unpacked update: the one named after the installed
+/// program, else the first executable-looking file.
+#[cfg(not(windows))]
+fn find_program(dir: &Path) -> Option<PathBuf> {
+    let wanted = EXE_NAME.trim_end_matches(".exe").to_ascii_lowercase();
+    let mut first: Option<PathBuf> = None;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(here) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&here) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let name = path.file_name()?.to_string_lossy().to_ascii_lowercase();
+            if name == wanted {
+                return Some(path);
+            }
+            if first.is_none() {
+                first = Some(path);
+            }
+        }
+    }
+    first
+}
+
+#[cfg(not(windows))]
+fn set_executable(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(meta) = fs::metadata(path) {
+        let mut perms = meta.permissions();
+        perms.set_mode(perms.mode() | 0o111);
+        let _ = fs::set_permissions(path, perms);
+    }
+}
+
+#[cfg(not(windows))]
+fn is_executable(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(path)
+        .map(|m| m.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
+}
+
+/// Copies the update's program out of `base` into a temporary file.
+fn fetch_raw(base: &str, m: &Manifest) -> Result<PathBuf, String> {
     let base = base.trim();
     // The name carries the run's id: a script from an earlier update can still
     // be running and would delete a file the next update had just written.
@@ -453,18 +551,17 @@ pub fn fetch_file(base: &str, m: &Manifest) -> Result<(PathBuf, u64), String> {
             .and_then(|a| a["browser_download_url"].as_str())
             .ok_or_else(|| format!("{} is not attached to that release.", m.file))?
             .to_string();
-        let size = download(&url, &into, "GitHub")?;
-        return Ok((into, size));
+        download(&url, &into, "GitHub")?;
+        return Ok(into);
     }
     if is_web(base) {
         let url = format!("{}/{}", base.trim_end_matches('/'), m.file);
-        let size = download(&url, &into, "The update address")?;
-        return Ok((into, size));
+        download(&url, &into, "The update address")?;
+        return Ok(into);
     }
     fs::copy(Path::new(base).join(&m.file), &into)
         .map_err(|e| format!("The update couldn't be copied ({e})."))?;
-    let size = fs::metadata(&into).map(|m| m.len()).unwrap_or(0);
-    Ok((into, size))
+    Ok(into)
 }
 
 /// The staged-file check, for callers outside this module.
@@ -1608,6 +1705,41 @@ mod tests {
         assert_eq!(version_parts("4"), [4, 0, 0]);
         assert_eq!(version_parts("1.2.3.4"), [1, 2, 3]);
         assert_eq!(version_parts("1.2beta"), [1, 2, 0]);
+    }
+
+    #[test]
+    fn version_parts_understands_a_mac_tag() {
+        assert_eq!(version_parts("mac-v1.2.3"), [1, 2, 3]);
+        assert_eq!(version_parts("v2.0.1"), [2, 0, 1]);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_zip_update_is_unpacked_to_the_program() {
+        let dir = std::env::temp_dir().join(format!("sl-unzip-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("soundloop-mac")).unwrap();
+        let prog = dir.join("soundloop-mac").join("Soundloop");
+        fs::write(&prog, b"#!/bin/sh\necho hi\n").unwrap();
+        let zip = dir.join("Soundloop-1.0.5-mac-arm64.zip");
+        let zipped = Command::new("zip")
+            .args(["-q", "-r"])
+            .arg(&zip)
+            .arg("soundloop-mac")
+            .current_dir(&dir)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        assert!(zipped, "zip must be available to build the fixture");
+        let m = Manifest {
+            version: "1.0.5".into(),
+            file: "Soundloop-1.0.5-mac-arm64.zip".into(),
+            notes: String::new(),
+        };
+        let out = unpack_if_zip(zip, &m).expect("the zip unpacks");
+        assert_eq!(out.file_name().unwrap(), "Soundloop");
+        assert!(out.is_file());
+        assert!(is_executable(&out));
     }
 
     #[test]

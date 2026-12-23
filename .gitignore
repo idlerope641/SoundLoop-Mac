@@ -54,3 +54,6 @@ inbox/
 checks/
 capture/
 investigation.cany/
+
+# pinned build output from Craft Anything
+pinned/
