@@ -20,5 +20,8 @@ cd app
 cargo build --release
 ```
 
-Requires Apple's command line tools. The helper programs (`ffmpeg`, `yt-dlp`,
+Requires Apple's command line tools.
+
+To install from a release, unzip it, keep the folder together and run
+`SoundloopSetup`. The helper programs (`ffmpeg`, `yt-dlp`,
 `deno`) are not committed; the app downloads them on first use.

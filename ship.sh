@@ -19,6 +19,9 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/soundloop-mac"
 cp app/target/release/Soundloop "$work/soundloop-mac/Soundloop"
+# The setup program installs the app and takes the helpers with it; it needs
+# Soundloop beside it, which is why both go in one folder.
+cp app/target/release/SoundloopSetup "$work/soundloop-mac/SoundloopSetup"
 asset="$work/Soundloop-$version-mac-arm64.zip"
 ( cd "$work" && zip -qry "$asset" soundloop-mac )
 
