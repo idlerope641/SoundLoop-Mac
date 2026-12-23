@@ -1758,6 +1758,34 @@ mod tests {
         assert_eq!(version_parts("1.2beta"), [1, 2, 0]);
     }
 
+    #[cfg(not(windows))]
+    #[test]
+    fn installing_clears_the_quarantine_flag() {
+        let base = std::env::temp_dir().join(format!("sl-quar-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let from = base.join("from");
+        let to = base.join("to");
+        fs::create_dir_all(&from).unwrap();
+        let src = from.join(EXE_NAME);
+        fs::write(&src, b"binary").unwrap();
+        let marked = Command::new("xattr")
+            .args(["-w", "com.apple.quarantine", "0081;0;Safari;"])
+            .arg(&src)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        assert!(marked, "xattr must be available to set the fixture");
+        copy_payload(&from, &to).unwrap();
+        let cleared = Command::new("xattr")
+            .args(["-p", "com.apple.quarantine"])
+            .arg(to.join(EXE_NAME))
+            .output()
+            .map(|o| !o.status.success())
+            .unwrap_or(false);
+        assert!(cleared, "the installed copy must not be quarantined");
+        let _ = fs::remove_dir_all(&base);
+    }
+
     #[test]
     fn a_staged_name_carries_its_version() {
         let v = Path::new("/tmp/Soundloop-1.2.3-4711.new");
