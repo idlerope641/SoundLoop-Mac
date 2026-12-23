@@ -233,17 +233,21 @@ fn manifest_from_release(v: &serde_json::Value) -> Option<Manifest> {
 
     // The packaging script names the file after the version, so that is checked
     // first: it is the only name that cannot be a different program. A Mac
-    // build is a zip, so both endings are looked for.
-    let stamped: Vec<String> = [
-        format!("Soundloop-{version}.exe"),
-        format!("Soundloop-{version}-mac-arm64.zip"),
-        format!("Soundloop-v{version}-mac-arm64.zip"),
-    ]
-    .to_vec();
-    for a in assets {
-        let name = a["name"].as_str().unwrap_or_default();
-        if stamped.iter().any(|s| s == name) {
-            return Some(Manifest { version, file: name.to_string(), notes });
+    // build is a zip, so both endings are looked for, in the order that suits
+    // the platform running this: a release can carry both.
+    let exe = format!("Soundloop-{version}.exe");
+    let mac_zip = format!("Soundloop-{version}-mac-arm64.zip");
+    let mac_zip_v = format!("Soundloop-v{version}-mac-arm64.zip");
+    let stamped: Vec<String> = if cfg!(windows) {
+        vec![exe, mac_zip, mac_zip_v]
+    } else {
+        vec![mac_zip, mac_zip_v, exe]
+    };
+    // Stamped names are looked for in preference order, then matched against the
+    // release, so a release carrying both platforms still suits the one asking.
+    for wanted in &stamped {
+        if assets.iter().any(|a| a["name"].as_str() == Some(wanted.as_str())) {
+            return Some(Manifest { version, file: wanted.clone(), notes });
         }
     }
 
@@ -1711,6 +1715,47 @@ mod tests {
     fn version_parts_understands_a_mac_tag() {
         assert_eq!(version_parts("mac-v1.2.3"), [1, 2, 3]);
         assert_eq!(version_parts("v2.0.1"), [2, 0, 1]);
+    }
+
+    #[test]
+    fn a_mac_release_is_read_as_its_zip() {
+        // The shape GitHub really answers with for the Mac repository.
+        let v = serde_json::json!({
+            "tag_name": "mac-v1.0.5",
+            "draft": false,
+            "prerelease": false,
+            "body": "Mac build for Apple silicon.",
+            "assets": [{
+                "name": "Soundloop-1.0.5-mac-arm64.zip",
+                "size": 4_718_592,
+            }],
+        });
+        let m = manifest_from_release(&v).expect("the release is read");
+        assert_eq!(m.version, "1.0.5");
+        assert_eq!(m.file, "Soundloop-1.0.5-mac-arm64.zip");
+    }
+
+    /// A release carrying both platforms must give a Mac the zip, and Windows
+    /// the exe, whichever order the assets come back in.
+    #[test]
+    fn the_platform_picks_its_own_asset() {
+        let v = serde_json::json!({
+            "tag_name": "mac-v1.0.5",
+            "draft": false,
+            "prerelease": false,
+            "body": "",
+            "assets": [
+                {"name": "Soundloop-1.0.5.exe", "size": 36_929_024},
+                {"name": "Soundloop-1.0.5-mac-arm64.zip", "size": 4_718_592},
+            ],
+        });
+        let m = manifest_from_release(&v).expect("the release is read");
+        let expected = if cfg!(windows) {
+            "Soundloop-1.0.5.exe"
+        } else {
+            "Soundloop-1.0.5-mac-arm64.zip"
+        };
+        assert_eq!(m.file, expected);
     }
 
     #[cfg(not(windows))]
