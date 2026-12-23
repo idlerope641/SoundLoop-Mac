@@ -35,6 +35,8 @@ chmod +x "$dest/Soundloop" "$dest/SoundloopSetup"
 printf '#!/bin/sh\n# Starts Soundloop without the Gatekeeper warning.\nexec "$(dirname "$0")/Soundloop" "$@"\n' \
   > "$dest/Open Soundloop.command"
 chmod +x "$dest/Open Soundloop.command"
+# Record what went in, so an update can tell what is installed.
+printf '%s\n' "$(printf '%s' "$url" | sed 's#.*/Soundloop-\(.*\)-mac-arm64\.zip#\1#')" > "$dest/version.txt"
 
 echo
 echo "Installed to $dest"
