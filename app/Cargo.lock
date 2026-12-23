@@ -2019,7 +2019,7 @@ dependencies = [
 
 [[package]]
 name = "soundloom"
-version = "1.0.12"
+version = "1.0.13"
 dependencies = [
  "arboard",
  "eframe",

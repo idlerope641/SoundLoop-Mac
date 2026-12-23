@@ -28,8 +28,8 @@ The builds are ad-hoc signed, not notarized (that needs a paid Apple account), s
 macOS shows "couldn't be opened, could contain malware" when a copy is started
 from Finder. Either:
 
-- start `Soundloop.command` instead of `Soundloop` — a shell-started program is
-  not assessed, so there is no warning, or
+- double-click **`Open Soundloop`** — a shell-started program is not assessed,
+  so there is no warning, or
 - right-click `Soundloop` once and choose Open.
 
 `SoundloopSetup` needs the same one-time right-click. The helper programs (`ffmpeg`, `yt-dlp`,

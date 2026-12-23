@@ -946,7 +946,7 @@ pub fn copy_file(from: &Path, to: &Path) -> Result<(), String> {
 /// even though the build is only ad-hoc signed.
 #[cfg(not(windows))]
 fn write_launcher(dir: &Path) {
-    let launcher = dir.join("Soundloop.command");
+    let launcher = dir.join("Open Soundloop.command");
     let body = "#!/bin/sh\n# Starts Soundloop without the Gatekeeper warning.\n\
                 exec \"$(dirname \"$0\")/Soundloop\" \"$@\"\n";
     if fs::write(&launcher, body).is_ok() {
@@ -1800,7 +1800,7 @@ mod tests {
             .map(|o| !o.status.success())
             .unwrap_or(false);
         assert!(cleared, "the installed copy must not be quarantined");
-        assert!(to.join("Soundloop.command").is_file(), "a launcher is written");
+        assert!(to.join("Open Soundloop.command").is_file(), "a launcher is written");
         let _ = fs::remove_dir_all(&base);
     }
 
