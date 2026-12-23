@@ -978,10 +978,10 @@ pub fn write_bundle() {
     // unpacked beside (a download that has not been installed).
     let body = "#!/bin/sh\n\
                 here=\"$(cd \"$(dirname \"$0\")/../../..\" 2>/dev/null && pwd)\"\n\
-                if [ -x \"$HOME/Applications/Soundloop/Soundloop\" ]; then\n\
-                \x20 exec \"$HOME/Applications/Soundloop/Soundloop\" \"$@\"\n\
-                fi\n\
-                exec \"$here/Soundloop\" \"$@\"\n";
+                for p in \"$HOME/Applications/Soundloop/Soundloop\" \"$here/Soundloop/Soundloop\" \"$here/Soundloop\"; do\n\
+                \x20 [ -x \"$p\" ] && exec \"$p\" \"$@\"\n\
+                done\n\
+                exec \"$HOME/Applications/Soundloop/Soundloop\" \"$@\"\n";
     if fs::write(&exe, body).is_ok() {
         set_executable(&exe);
     }
