@@ -980,6 +980,10 @@ pub fn copy_payload(from: &Path, to: &Path) -> Result<(), String> {
         let _ = fs::remove_file(&dst);
     }
     copy_file(&from.join(EXE_NAME), &dst)?;
+    // The setup program comes along too: later updates use it when it is there.
+    if from.join(SETUP_NAME).is_file() {
+        let _ = copy_file(&from.join(SETUP_NAME), &to.join(SETUP_NAME));
+    }
     for helper in HELPERS {
         let src = from.join(helper);
         if src.is_file() {
