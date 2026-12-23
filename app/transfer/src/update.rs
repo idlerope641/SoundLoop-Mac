@@ -534,6 +534,9 @@ fn set_executable(path: &Path) {
     }
 }
 
+#[cfg(windows)]
+fn set_executable(_path: &Path) {}
+
 #[cfg(not(windows))]
 fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -915,6 +918,8 @@ pub fn copy_file(from: &Path, to: &Path) -> Result<(), String> {
         let got = fs::metadata(to).map(|m| m.len()).unwrap_or(0);
         note(&format!("attempt {attempt}: write {wrote:?}, on disk {got}"));
         if wrote.is_ok() && got == bytes.len() as u64 {
+            // fs::write makes a plain 0644 file; a program has to be runnable.
+            set_executable(to);
             return Ok(());
         }
     }
@@ -1805,6 +1810,7 @@ mod tests {
             .unwrap_or(false);
         assert!(cleared, "the installed copy must not be quarantined");
         assert!(to.join("Open Soundloop.command").is_file(), "a launcher is written");
+        assert!(is_executable(&to.join(EXE_NAME)), "the program is runnable");
         let _ = fs::remove_dir_all(&base);
     }
 
