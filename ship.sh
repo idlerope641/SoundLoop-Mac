@@ -1,0 +1,40 @@
+#!/bin/sh
+# Build a Mac release and publish it.
+#
+#   ./ship.sh 1.0.6
+#
+# macOS runners on this account never leave the queue, so the GitHub workflow
+# cannot be relied on. This does the same job here and is the way to ship.
+set -eu
+
+version="${1:-}"
+[ -n "$version" ] || { echo "usage: $0 <version>, e.g. $0 1.0.6" >&2; exit 2; }
+tag="mac-v$version"
+
+cd "$(dirname "$0")"
+
+cargo build --release --manifest-path app/Cargo.toml
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/soundloop-mac"
+cp app/target/release/Soundloop "$work/soundloop-mac/Soundloop"
+asset="$work/Soundloop-$version-mac-arm64.zip"
+( cd "$work" && zip -qry "$asset" soundloop-mac )
+
+if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+  echo "tag $tag already exists, keeping it"
+else
+  git tag "$tag"
+  git push origin "$tag"
+fi
+
+if gh release view "$tag" -R idlerope641/SoundLoop-Mac >/dev/null 2>&1; then
+  gh release upload "$tag" "$asset" -R idlerope641/SoundLoop-Mac --clobber
+else
+  gh release create "$tag" "$asset" -R idlerope641/SoundLoop-Mac \
+    --title "Soundloop $version (Mac)" \
+    --notes "Mac build for Apple silicon."
+fi
+
+echo "published $tag"

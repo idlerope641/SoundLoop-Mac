@@ -8,7 +8,7 @@ Releases of the Mac build live here. The Mac build's Settings point at this
 repository, so an installed copy reads the newest `mac-v*` release from it.
 
 Releases are tagged `mac-v<version>` and the build is attached to each release as
-`Soundloop-<version>-mac-arm64.zip`. The tag prefix keeps Mac releases out of the
+`Soundloop-<version>-mac-arm64.zip`. Ship one with `./ship.sh <version>`. The tag prefix keeps Mac releases out of the
 Windows feed's "latest", and the Windows app never sees these releases.
 
 ## Source
