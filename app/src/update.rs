@@ -1162,8 +1162,26 @@ fn remove_settings_entry() {
 #[cfg(not(windows))]
 fn remove_settings_entry() {}
 
-/// Removes the program, its shortcuts and its Settings > Apps entry. Converted
-/// songs and saved settings are left alone.
+/// The folder the program keeps settings and keys in, matching what main.rs
+/// uses. Held here as well so removal can clear it.
+pub fn data_dir() -> PathBuf {
+    if let Some(base) = std::env::var_os("APPDATA") {
+        return PathBuf::from(base).join("Soundloom");
+    }
+    if cfg!(target_os = "macos") {
+        return home_dir()
+            .join("Library")
+            .join("Application Support")
+            .join("Soundloom");
+    }
+    if let Some(base) = std::env::var_os("XDG_CONFIG_HOME") {
+        return PathBuf::from(base).join("Soundloom");
+    }
+    home_dir().join(".config").join("Soundloom")
+}
+
+/// Removes the program, its shortcuts, its Settings > Apps entry and its saved
+/// settings and keys. Converted songs are left alone: they are the person's.
 pub fn uninstall() -> Result<(), String> {
     // The program can be asked to remove itself (that is what the entry in
     // Settings > Apps does). Killing it first would kill the removal halfway,
@@ -1177,6 +1195,8 @@ pub fn uninstall() -> Result<(), String> {
     }
     remove_settings_entry();
     remove_shortcuts();
+    // Settings and saved keys go with the program; only the songs stay.
+    let _ = fs::remove_dir_all(data_dir());
     let dir = install_dir();
     if !dir.is_dir() {
         return Ok(());

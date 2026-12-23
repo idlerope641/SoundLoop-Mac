@@ -576,19 +576,7 @@ fn home_dir() -> PathBuf {
 /// Windows live under AppData\Roaming, and under Application Support on macOS,
 /// which is where a Mac app is expected to keep them.
 fn config_dir() -> PathBuf {
-    if let Some(base) = std::env::var_os("APPDATA") {
-        return PathBuf::from(base).join("Soundloom");
-    }
-    if cfg!(target_os = "macos") {
-        return home_dir()
-            .join("Library")
-            .join("Application Support")
-            .join("Soundloom");
-    }
-    if let Some(base) = std::env::var_os("XDG_CONFIG_HOME") {
-        return PathBuf::from(base).join("Soundloom");
-    }
-    home_dir().join(".config").join("Soundloom")
+    update::data_dir()
 }
 
 // ---------------------------------------------------------------- services
