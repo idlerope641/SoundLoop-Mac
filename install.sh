@@ -24,10 +24,15 @@ unzip -q "$tmp/app.zip" -d "$tmp/unpacked"
 rm -rf "$dest"
 mkdir -p "$dest"
 # A flat copy: the layout inside the zip may change, this does not.
-find "$tmp/unpacked" -type f -perm -u+x -maxdepth 3 \
-  \( -name Soundloop -o -name SoundloopSetup \) -exec cp {} "$dest/" \;
+for f in Soundloop SoundloopSetup ffmpeg yt-dlp deno; do
+  src="$(find "$tmp/unpacked" -maxdepth 3 -type f -name "$f" | head -1)"
+  [ -n "$src" ] && cp "$src" "$dest/"
+done
 xattr -dr com.apple.quarantine "$dest" 2>/dev/null || true
-codesign --force --sign - "$dest/Soundloop" "$dest/SoundloopSetup" 2>/dev/null || true
+for f in Soundloop SoundloopSetup ffmpeg yt-dlp deno; do
+  [ -f "$dest/$f" ] && codesign --force --sign - "$dest/$f" 2>/dev/null
+  [ -f "$dest/$f" ] && chmod +x "$dest/$f"
+done
 chmod +x "$dest/Soundloop" "$dest/SoundloopSetup"
 
 # A launcher run through Terminal: Gatekeeper assesses programs started from

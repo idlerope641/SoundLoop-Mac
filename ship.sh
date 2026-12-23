@@ -22,9 +22,15 @@ cp app/target/release/Soundloop "$work/soundloop-mac/Soundloop"
 # The setup program installs the app and takes the helpers with it; it needs
 # Soundloop beside it, which is why both go in one folder.
 cp app/target/release/SoundloopSetup "$work/soundloop-mac/SoundloopSetup"
+# The three helper programs, so a download can actually convert something.
+for h in ffmpeg yt-dlp deno; do
+  [ -f "app/$h" ] && cp "app/$h" "$work/soundloop-mac/$h"
+done
+
 # Ad-hoc signing (free): every arm64 binary should be signed, and it avoids the
 # "damaged and can't be opened" flavour of the Gatekeeper error.
-codesign --force --sign - "$work/soundloop-mac/Soundloop" "$work/soundloop-mac/SoundloopSetup"
+codesign --force --sign - "$work/soundloop-mac/Soundloop" "$work/soundloop-mac/SoundloopSetup" \
+  "$work/soundloop-mac/ffmpeg" "$work/soundloop-mac/yt-dlp" "$work/soundloop-mac/deno" 2>/dev/null || true
 
 # The launcher goes in the zip too, so a download has the same obvious way in.
 printf '#!/bin/sh\n# Starts Soundloop without the Gatekeeper warning.\nexec "$(dirname "$0")/Soundloop" "$@"\n' \
