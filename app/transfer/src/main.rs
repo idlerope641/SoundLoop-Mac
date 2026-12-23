@@ -211,6 +211,10 @@ const FFMPEG_NAME: &str = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
 /// Named in the title strip and the shelf heading, so a Mac copy says macOS.
 const OS_NAME: &str = if cfg!(windows) { "Windows" } else { "macOS" };
 
+/// The name shown in the title strip. The Mac build says so, because the two
+/// versions sit on the same account and are easy to mix up.
+const APP_NAME: &str = if cfg!(windows) { "Soundloop" } else { "Soundloop Mac" };
+
 /// Finds a program by name on the search path. A Mac normally has these
 /// installed through Homebrew rather than copied next to the app, so a plain
 /// name is tried when no bundled copy is found.
@@ -4888,7 +4892,7 @@ static AUTO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(
                         });
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             ui.label(
-                                RichText::new(format!("Soundloop {}  ·  {OS_NAME}", APP_VERSION))
+                                RichText::new(format!("{APP_NAME} {}  ·  {OS_NAME}", APP_VERSION))
                                     .size(11.5)
                                     .color(pal!(gray)),
                             );
@@ -7903,6 +7907,7 @@ fn main() -> eframe::Result {
         }
     }
     let mut viewport = ViewportBuilder::default()
+        .with_title(APP_NAME)
         .with_inner_size([1090., 740.])
         .with_min_inner_size([920., 640.])
         .with_icon(logo_icon());
