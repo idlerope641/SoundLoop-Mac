@@ -941,6 +941,22 @@ pub fn copy_file(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 /// Copies the program and its helpers from the folder `from` into `to`.
+/// A `.command` beside the program: Gatekeeper assesses a program started from
+/// Finder but not one a shell starts, so double-clicking this opens cleanly
+/// even though the build is only ad-hoc signed.
+#[cfg(not(windows))]
+fn write_launcher(dir: &Path) {
+    let launcher = dir.join("Soundloop.command");
+    let body = "#!/bin/sh\n# Starts Soundloop without the Gatekeeper warning.\n\
+                exec \"$(dirname \"$0\")/Soundloop\" \"$@\"\n";
+    if fs::write(&launcher, body).is_ok() {
+        set_executable(&launcher);
+    }
+}
+
+#[cfg(windows)]
+fn write_launcher(_dir: &Path) {}
+
 /// A browser download arrives carrying a quarantine flag, and macOS refuses to
 /// open it on first launch. Builds are ad-hoc signed, so the flag only adds a
 /// prompt: it is cleared wherever a copy is put.
@@ -975,6 +991,7 @@ pub fn copy_payload(from: &Path, to: &Path) -> Result<(), String> {
     fs::write(to.join("version.txt"), VERSION)
         .map_err(|e| format!("The version couldn't be written ({e})."))?;
     clear_quarantine(to);
+    write_launcher(to);
     add_uninstall_entry()
 }
 
@@ -1783,6 +1800,7 @@ mod tests {
             .map(|o| !o.status.success())
             .unwrap_or(false);
         assert!(cleared, "the installed copy must not be quarantined");
+        assert!(to.join("Soundloop.command").is_file(), "a launcher is written");
         let _ = fs::remove_dir_all(&base);
     }
 

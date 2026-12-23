@@ -30,9 +30,16 @@ xattr -dr com.apple.quarantine "$dest" 2>/dev/null || true
 codesign --force --sign - "$dest/Soundloop" "$dest/SoundloopSetup" 2>/dev/null || true
 chmod +x "$dest/Soundloop" "$dest/SoundloopSetup"
 
+# A launcher run through Terminal: Gatekeeper assesses programs started from
+# Finder, but not a program a shell starts, so this opens without the warning.
+printf '#!/bin/sh\n# Starts Soundloop without the Gatekeeper warning.\nexec "$(dirname "$0")/Soundloop" "$@"\n' \
+  > "$dest/Soundloop.command"
+chmod +x "$dest/Soundloop.command"
+
 echo
 echo "Installed to $dest"
-echo "Run \"$dest/SoundloopSetup\" to finish setting up, or open $dest/Soundloop to start it."
+echo "Start it with Soundloop.command (double-click), or \"$dest/Soundloop\" from a terminal."
+echo "SoundloopSetup installs the helper programs and needs a right-click > Open on first run."
 
 if command -v open >/dev/null 2>&1; then
   open "$dest" >/dev/null 2>&1 || true

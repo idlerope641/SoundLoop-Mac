@@ -22,6 +22,15 @@ cargo build --release
 
 Requires Apple's command line tools.
 
-To install from a release, unzip it, keep the folder together and run
-`SoundloopSetup`. The helper programs (`ffmpeg`, `yt-dlp`,
+To install from a release: `curl -fsSL https://raw.githubusercontent.com/idlerope641/SoundLoop-Mac/main/install.sh | sh`
+
+The builds are ad-hoc signed, not notarized (that needs a paid Apple account), so
+macOS shows "couldn't be opened, could contain malware" when a copy is started
+from Finder. Either:
+
+- start `Soundloop.command` instead of `Soundloop` — a shell-started program is
+  not assessed, so there is no warning, or
+- right-click `Soundloop` once and choose Open.
+
+`SoundloopSetup` needs the same one-time right-click. The helper programs (`ffmpeg`, `yt-dlp`,
 `deno`) are not committed; the app downloads them on first use.
