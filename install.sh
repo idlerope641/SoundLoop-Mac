@@ -35,12 +35,36 @@ chmod +x "$dest/Soundloop" "$dest/SoundloopSetup"
 printf '#!/bin/sh\n# Starts Soundloop without the Gatekeeper warning.\nexec "$(dirname "$0")/Soundloop" "$@"\n' \
   > "$dest/Open Soundloop.command"
 chmod +x "$dest/Open Soundloop.command"
+# A real .app, otherwise Spotlight and Launchpad never see the program. Its
+# executable is a wrapper, so updates to the inner file leave it untouched.
+version="$(printf '%s' "$url" | sed 's#.*/Soundloop-\(.*\)-mac-arm64\.zip#\1#')"
+app="$HOME/Applications/Soundloop Mac.app"
+mkdir -p "$app/Contents/MacOS"
+printf '#!/bin/sh\nexec "%s/Soundloop" "$@"\n' "$dest" > "$app/Contents/MacOS/Soundloop Mac"
+chmod +x "$app/Contents/MacOS/Soundloop Mac"
+cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>Soundloop Mac</string>
+  <key>CFBundleDisplayName</key><string>Soundloop Mac</string>
+  <key>CFBundleExecutable</key><string>Soundloop Mac</string>
+  <key>CFBundleIdentifier</key><string>com.idlerope.soundloop.mac</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+PLIST
+codesign --force --sign - "$app" 2>/dev/null || true
+touch "$app"
 # Record what went in, so an update can tell what is installed.
-printf '%s\n' "$(printf '%s' "$url" | sed 's#.*/Soundloop-\(.*\)-mac-arm64\.zip#\1#')" > "$dest/version.txt"
+printf '%s\n' "$version" > "$dest/version.txt"
 
 echo
 echo "Installed to $dest"
-echo "Double-click \"Open Soundloop\" to start it."
+echo "Open \"Soundloop Mac\" from Applications, or double-click \"Open Soundloop\" in the folder."
 echo "SoundloopSetup installs the helper programs and needs a right-click > Open on first run."
 
 if command -v open >/dev/null 2>&1; then

@@ -962,6 +962,49 @@ fn write_launcher(dir: &Path) {
 #[cfg(windows)]
 fn write_launcher(_dir: &Path) {}
 
+/// A small `.app` bundle beside the install, so Spotlight and Launchpad can find
+/// the program (they ignore a bare binary). Its executable is a shell wrapper
+/// that starts the real program, which also means an update to the inner file
+/// does not change the bundle and does not trigger Gatekeeper again.
+#[cfg(not(windows))]
+pub fn write_bundle() {
+    let app = home_dir().join("Applications").join("Soundloop Mac.app");
+    let macos = app.join("Contents").join("MacOS");
+    if fs::create_dir_all(&macos).is_err() {
+        return;
+    }
+    let exe = macos.join("Soundloop Mac");
+    let body = "#!/bin/sh\nexec \"$HOME/Applications/Soundloop/Soundloop\" \"$@\"\n";
+    if fs::write(&exe, body).is_ok() {
+        set_executable(&exe);
+    }
+    let plist = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
+         <plist version=\"1.0\"><dict>\n\
+         \x20 <key>CFBundleName</key><string>Soundloop Mac</string>\n\
+         \x20 <key>CFBundleDisplayName</key><string>Soundloop Mac</string>\n\
+         \x20 <key>CFBundleExecutable</key><string>Soundloop Mac</string>\n\
+         \x20 <key>CFBundleIdentifier</key><string>com.idlerope.soundloop.mac</string>\n\
+         \x20 <key>CFBundlePackageType</key><string>APPL</string>\n\
+         \x20 <key>CFBundleShortVersionString</key><string>{version}</string>\n\
+         \x20 <key>CFBundleVersion</key><string>{version}</string>\n\
+         \x20 <key>LSMinimumSystemVersion</key><string>11.0</string>\n\
+         \x20 <key>NSHighResolutionCapable</key><true/>\n\
+         </dict></plist>\n",
+        version = VERSION
+    );
+    let _ = fs::write(app.join("Contents").join("Info.plist"), plist);
+    let _ = Command::new("codesign")
+        .args(["--force", "--sign", "-"])
+        .arg(&app)
+        .status();
+    let _ = Command::new("touch").arg(&app).status();
+}
+
+#[cfg(windows)]
+pub fn write_bundle() {}
+
 /// A browser download arrives carrying a quarantine flag, and macOS refuses to
 /// open it on first launch. Builds are ad-hoc signed, so the flag only adds a
 /// prompt: it is cleared wherever a copy is put.
@@ -1001,6 +1044,7 @@ pub fn copy_payload(from: &Path, to: &Path) -> Result<(), String> {
         .map_err(|e| format!("The version couldn't be written ({e})."))?;
     clear_quarantine(to);
     write_launcher(to);
+    write_bundle();
     add_uninstall_entry()
 }
 
@@ -1197,6 +1241,7 @@ pub fn uninstall() -> Result<(), String> {
     remove_shortcuts();
     // Settings and saved keys go with the program; only the songs stay.
     let _ = fs::remove_dir_all(data_dir());
+    let _ = fs::remove_dir_all(home_dir().join("Applications").join("Soundloop Mac.app"));
     let dir = install_dir();
     if !dir.is_dir() {
         return Ok(());
