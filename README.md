@@ -32,5 +32,7 @@ from Finder. Either:
   so there is no warning, or
 - right-click `Soundloop` once and choose Open.
 
-`SoundloopSetup` needs the same one-time right-click. The helper programs (`ffmpeg`, `yt-dlp`,
-`deno`) are not committed; the app downloads them on first use.
+`SoundloopSetup` needs the same one-time right-click.
+
+Every release carries the three helper programs (`ffmpeg`, `yt-dlp`, `deno`), so a
+download converts straight away. They are not committed to the repository.
